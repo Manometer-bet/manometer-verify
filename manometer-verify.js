@@ -160,10 +160,15 @@ function pruefeResults(b, R) {
     const was = "result " + e.quittung.rid;
     if (e.ankerErgebnis) { if (!ankerOk(b, e.ergebnis, e.ankerErgebnis, R, was)) continue; }
     else R.hinweis(was + ": result not anchored yet");
-    if (e.markt && e.ergebnis.pe !== e.markt.zeile.pe) { R.schlecht(was + ": result belongs to another event"); continue; }
+    // Same Pinnacle event. A game without a Pinnacle number (row null, result without the field) is identified by its key and kick-off.
+    const z = e.markt && e.markt.zeile, r = e.ergebnis;
+    if (z && (r.pe != null || z.pe != null ? r.pe !== z.pe : r.k !== z.k || r.ko !== z.ko)) { R.schlecht(was + ": result belongs to another event"); continue; }
     const a = w.auswahl;
-    const res = e.ergebnis.void ? "VOID" : BEW.ergebnis(a, e.ergebnis.h, e.ergebnis.g, { sport: e.markt && e.markt.zeile.s, zweiWege: e.vorschlag && e.vorschlag.mkt === "ml" });
-    if (res !== w.ergebnis) { R.schlecht(was + ": result " + w.ergebnis + " ≠ recomputed " + res + " (" + e.ergebnis.h + ":" + e.ergebnis.g + ")"); continue; }
+    // One result per Pinnacle event. When the market row names the two teams the other way round, the score is turned to the order of the row (lib/bewertung.js standFuer, names from the anchored result and the proven row).
+    const st = BEW.standFuer(e.ergebnis, e.markt && e.markt.zeile);
+    if (st.gedreht) R.hinweis(was + ": the result names the teams the other way round, score read as " + st.h + ":" + st.g + " for " + e.markt.zeile.h + " – " + e.markt.zeile.a);
+    const res = e.ergebnis.void ? "VOID" : BEW.ergebnis(a, st.h, st.g, { sport: e.markt && e.markt.zeile.s, zweiWege: e.vorschlag && e.vorschlag.mkt === "ml" });
+    if (res !== w.ergebnis) { R.schlecht(was + ": result " + w.ergebnis + " ≠ recomputed " + res + " (" + st.h + ":" + st.g + ")"); continue; }
     const g = w.executable && w.best ? BEW.gewinn(res, w.best.odds) : null;
     if (!gleichZahl(g, w.gewinn, 1e-9)) { R.schlecht(was + ": paper profit differs"); continue; }
     if (g != null) { n++; summe += g; }
